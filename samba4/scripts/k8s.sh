@@ -17,12 +17,11 @@ ln -s /privatepersist/varlibsamba /var/lib/samba
 if ! md5sum -c /privatepersist/k8s-users-checksum > /dev/null 2>&1; then
   rm /var/lib/samba/private/passdb.tdb
   if [ -s /secrets/create-users ]; then
-    for line in $(cat /secrets/create-users); do
-      USER=$(echo $line | cut -f1 -d:)
-      PASS=$(echo $line | cut -f2 -d:)
-      adduser -s /sbin/nologin -h /home/samba -H -D $USER
-      yes "$PASS" | smbpasswd -a $USER
-    done
+    while IFS=: read -r USER PASS; do
+      [ -z "$USER" ] && continue
+      adduser -s /sbin/nologin -h /home/samba -H -D "$USER"
+      printf '%s\n%s\n' "$PASS" "$PASS" | smbpasswd -a -s "$USER"
+    done < /secrets/create-users
   fi
   md5sum /secrets/create-users > /privatepersist/k8s-users-checksum
 fi
